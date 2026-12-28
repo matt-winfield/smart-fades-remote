@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "smart-fades-remote",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "containers": [
+    {
+      "class_name": "Analyzer",
+      // built from the repo root: the image needs the smart_fades folder and the worker
+      "image": "../worker/Dockerfile",
+      "image_build_context": "..",
+      // 1 vCPU, 6 GiB: the models need ~0.4 GiB idle and well under 2 GiB while analysing
+      "instance_type": "standard-2",
+      "max_instances": 2
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "ANALYZER", "class_name": "Analyzer" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Analyzer"] }]
+}

@@ -1,0 +1,1 @@
+{"protocol": "1.0", "analysis_domain": "smart_fades", "analysis_version": 3, "ma_version": "2.11.1", "torch_version": "2.13.0+cpu", "models": {"firered_aed.pt": "b100cddc9f4eaf33", "firered_aed_cmvn.npz": "78a8a6014775a565", "skey.pt": "78dfd0ad4fa9434b"}}
