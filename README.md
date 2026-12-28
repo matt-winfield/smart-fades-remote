@@ -13,6 +13,8 @@ See [PLAN.md](PLAN.md) for the design, compatibility rules and later phases.
   `facade.py`, `backends.py`, `remote.py` and `protocol.py`. Defaults to analysing locally,
   exactly as upstream; a "Where to analyze" setting switches to a remote worker. When the
   worker is unavailable, tracks get a normal crossfade and the reason is logged.
+  `lookahead.py` (remote mode) has the next queued track buffered and analysed while the
+  current one plays, so the first fade into it can be smart; playback reuses that buffer.
 - `upstream/smart_fades/`: the pristine upstream copy, for diffing on upgrades.
 - `worker/`: the analysis worker, an HTTP server that runs the upstream analyser inside
   the Music Assistant image (`docker build -f worker/Dockerfile .`).

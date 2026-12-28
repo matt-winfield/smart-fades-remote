@@ -41,6 +41,21 @@ Goal: run Smart Fades analysis on a local machine (the default, same as today) o
 - To measure on the Pi: extra memory from holding the next track's decoded audio during the whole current track (estimated around 50–100 MB). Also check whether an unread buffer is released after Music Assistant's 5-minute inactivity timeout on long tracks, which would fall back to a second download.
 - Skip sources with no duration, and radio and live sources. Look-ahead only runs with a remote backend, so local mode is unchanged.
 
+### Phase 2 status (2026-12-28): done
+- `smart_fades/lookahead.py`, on by default in remote mode ("Analyze the next track ahead"). Every 10 s, for each queue that is playing with smart crossfade, it calls `player_queues.prepare_next_audio_buffer` once the current track is 15 s in and the next track has no analysis at the current version. It then calls `buffer.is_valid()` on each poll, which keeps an unread buffer from hitting the 5-minute inactivity timeout before the fade.
+- Feature detection: the six Music Assistant methods it uses are checked by name and parameters at start; if any is missing, look-ahead stays off with a warning.
+- Every time the reason it does nothing for a queue changes, it logs that reason at debug level.
+- Findings:
+  - YouTube Music marks every stream `is_realtime`, because delivery is throttled. For such sources Music Assistant already prepares the next track once the current one is fully buffered, which covers tracks shorter than the 300 s buffer.
+  - Look-ahead adds the rest: tracks longer than the buffer, and non-realtime sources such as local files.
+  - `is_realtime` does not mean live; live and radio sources are excluded by media type and duration.
+- Verified on the Downstairs group:
+  - The first fade into a never-analysed track was a SmartCrossFade.
+  - The prepared buffer was reused: one "Started media stream" per track.
+  - Look-ahead prepared the next track 22 s into a 394 s track.
+- Limitation, the same upstream: a seek restarts the outgoing track's buffer, so a track seeked into is not analysed on that play, and its fade falls back to standard.
+- Memory not yet measured under load. Music Assistant idles at about 300 MiB; the extra held buffer is about 30–65 MB for a 3-minute track.
+
 ## Phase 3: viability review and next steps
 - Track the effort of rebasing our folder across two or three Music Assistant releases, with a small script that diffs upstream Smart Fades against our base.
 - Decide whether to keep it, drop it, or write the feature request discussion in your own words, with the proof-of-concept results as evidence.

@@ -23,6 +23,7 @@ from music_assistant.models.audio_analysis_provider import (
 )
 
 from .backends import AnalysisBackend, Availability, LocalBackend
+from .lookahead import LookAhead
 from .protocol import upstream_analysis_version
 from .remote import RemoteBackend, RemoteError, RemoteSession
 
@@ -41,6 +42,7 @@ CONF_PROCESSING: Final = "processing_mode"
 CONF_REMOTE_URL: Final = "remote_url"
 CONF_REMOTE_TOKEN: Final = "remote_token"
 CONF_STATUS: Final = "backend_status"
+CONF_LOOK_AHEAD: Final = "look_ahead"
 MODE_LOCAL: Final = "local"
 MODE_REMOTE: Final = "remote"
 # How many tracks are sent to the worker at once.
@@ -96,12 +98,23 @@ class SmartFadesFacade(AudioAnalysisProvider):
         self._remote_sessions: dict[str, RemoteSession] = {}
         self._upload_slots = asyncio.Semaphore(REMOTE_CONCURRENCY)
         self._logged: Availability | None = None
+        self._look_ahead: LookAhead | None = None
 
     # -- Provider lifecycle -------------------------------------------------------------
 
     async def handle_async_init(self) -> None:
         """Check the backend once at load (local mode loads its models here, as upstream)."""
         self._note(await self.backend.is_available(force=True))
+        if self._remote is not None and bool(self._raw(CONF_LOOK_AHEAD, True)):
+            self._look_ahead = LookAhead(
+                self.mass,
+                lambda: self.logger,
+                self.manifest.domain,
+                self.analysis_version,
+                backend_ok=self._remote_ok,
+            )
+            if not self._look_ahead.start():
+                self._look_ahead = None
 
     async def get_config_entries(self) -> tuple[ConfigEntry, ...]:
         """Return the settings: where to analyze, the worker, and the current status."""
@@ -159,6 +172,21 @@ class SmartFadesFacade(AudioAnalysisProvider):
                 requires_reload=True,
             ),
             ConfigEntry(
+                key=CONF_LOOK_AHEAD,
+                type=ConfigEntryType.BOOLEAN,
+                label="Analyze the next track ahead",
+                description=(
+                    "Analyze the next queued track while the current one plays, so the first "
+                    "fade into it can be a smart one. Its audio is buffered earlier than usual "
+                    "and playback reuses it, so it is still downloaded only once."
+                ),
+                default_value=True,
+                required=False,
+                depends_on=CONF_PROCESSING,
+                depends_on_value=MODE_REMOTE,
+                requires_reload=True,
+            ),
+            ConfigEntry(
                 key=CONF_STATUS,
                 type=ConfigEntryType.LABEL,
                 label=f"Status ({self.backend.describe()}): {status_text}",
@@ -168,6 +196,9 @@ class SmartFadesFacade(AudioAnalysisProvider):
 
     async def unload(self, is_removed: bool = False) -> None:
         """Unload the backend, then this provider."""
+        if self._look_ahead is not None:
+            await self._look_ahead.stop()
+            self._look_ahead = None
         if self._local is not None and self._local.inner is not None:
             await self._local.inner.unload(is_removed)
         for session in list(self._remote_sessions.values()):
@@ -306,6 +337,10 @@ class SmartFadesFacade(AudioAnalysisProvider):
 
     def _inner(self) -> Any:
         return self._local.inner if self._local is not None else None
+
+    def _remote_ok(self) -> bool:
+        last = self._remote.last_availability if self._remote is not None else None
+        return last is not None and last.ok
 
     def _raw(self, key: str, default: Any) -> Any:
         """Read a stored setting directly: this provider's own entries are not parsed into config yet."""
