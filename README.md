@@ -23,7 +23,8 @@ See [PLAN.md](PLAN.md) for the design, compatibility rules and later phases.
 - `ha-app/`: a local Home Assistant app: the official Music Assistant app with this
   plugin; imports the official app's data once from a backup.
 - `scripts/`: `worker-info.sh` (build the amd64 image, write the info the Worker serves),
-  `deploy-ha-app.sh user@host`.
+  `deploy-ha-app.sh user@host`, `upstream_check.py` (what a Music Assistant release changes
+  for this repo: `--repo <server clone> --base 2.11.1 --to 2.11.3`).
 - `tests/parity_check.py`: analyses one track locally and remotely and compares.
 
 ## Deploy

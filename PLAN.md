@@ -60,6 +60,17 @@ Goal: run Smart Fades analysis on a local machine (the default, same as today) o
 - Track the effort of rebasing our folder across two or three Music Assistant releases, with a small script that diffs upstream Smart Fades against our base.
 - Decide whether to keep it, drop it, or write the feature request discussion in your own words, with the proof-of-concept results as evidence.
 
+### Phase 3 result (2026-12-29): keep it
+- Decision: keep the remote version; no upstream feature request for now.
+- Back-test: `scripts/upstream_check.py` compared all 33 release steps from 2.9.0 (Smart Fades' first release, June 2026) to 2.11.3. It reads each release from git and checks every Music Assistant name and signature this repo uses.
+- 23 of 33 steps needed nothing but the base-image bump.
+- 9 steps changed upstream Smart Fades files. These are re-copied mechanically, except our rewritten `__init__.py`, which changed 6 times; those diffs were small, 5 to 40 lines.
+- `analysis_version` changed once (2.10.0), which means a worker rebuild.
+- Changes to things our code calls clustered in the plugin's first weeks (2.9.1–2.9.5) and in two feature releases:
+  - 2.10.5: `prepare_next_audio_buffer` gained `queue_item_id`; feature detection would have turned look-ahead off rather than breaking.
+  - 2.11.0: the base class gained `abort`, `running_loudness` and `report_stream_metadata`. The facade must forward any new base-class hook to the local backend, or local mode silently diverges. The checker flags these as "new: AudioAnalysisProvider.…".
+- 2.11.1 → 2.11.3: no changes to Smart Fades or the analysis base, so the update is only a version bump.
+
 ## Decisions
 - Cloud: Cloudflare first, reusing the existing Cloudflare and Pulumi setup in ~/dev/infrastructure. AWS comes later, if at all.
 - Repo: ~/dev/smart-fades-remote, pushed to a private GitHub repo at first, and made public only if the proof of concept proves viable and worth sharing.
