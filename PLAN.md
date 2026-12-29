@@ -71,6 +71,19 @@ Goal: run Smart Fades analysis on a local machine (the default, same as today) o
   - 2.11.0: the base class gained `abort`, `running_loudness` and `report_stream_metadata`. The facade must forward any new base-class hook to the local backend, or local mode silently diverges. The checker flags these as "new: AudioAnalysisProvider.…".
 - 2.11.1 → 2.11.3: no changes to Smart Fades or the analysis base, so the update is only a version bump.
 
+### Field data (2026-12-29, about an hour of real listening on Downstairs)
+- Memory:
+  - Music Assistant used 570–620 MiB while playing with look-ahead (7 samples over 6 minutes), against about 300 MiB idle.
+  - The Pi kept 1.39–1.47 GB available. Swap stayed flat at 543 MB, so it wasn't growing. Home Assistant Core was steady at about 1 GB.
+- Reliability: 29 tracks analysed, 0 analysis failures, no worker-unavailable warnings all day.
+- Worker speed on real tracks: about 0.18–0.25 s of analysis per second of audio, so 39–43 s for 2.7–3.5-minute tracks (cold starts excluded).
+- Fades seen with debug logging on: both smart.
+  - Featherstone → Bloom: a 2-bar quick cut, 112 → 96 BPM.
+  - Bloom → Daylight: a tempo blend, 96 → 97 BPM.
+- Timing risk:
+  - In flow mode, the next item's stream details sometimes arrive only about 1 minute before the fade. Look-ahead waited for them, so Bloom's analysis finished only 15 s before its fade, against 71 s for Daylight.
+  - Fix to do: call `prepare_next_audio_buffer` without waiting for the stream details (it loads them itself), and check "already analysed" from the queue item's provider mappings.
+
 ## Decisions
 - Cloud: Cloudflare first, reusing the existing Cloudflare and Pulumi setup in ~/dev/infrastructure. AWS comes later, if at all.
 - Repo: ~/dev/smart-fades-remote, pushed to a private GitHub repo at first, and made public only if the proof of concept proves viable and worth sharing.
