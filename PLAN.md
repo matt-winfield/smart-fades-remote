@@ -77,7 +77,13 @@ Goal: run Smart Fades analysis on a local machine (the default, same as today) o
   - The Pi kept 1.39–1.47 GB available. Swap stayed flat at 543 MB, so it wasn't growing. Home Assistant Core was steady at about 1 GB.
 - Reliability: 29 tracks analysed, 0 analysis failures, no worker-unavailable warnings all day.
 - Worker speed on real tracks: about 0.18–0.25 s of analysis per second of audio, so 39–43 s for 2.7–3.5-minute tracks (cold starts excluded).
-- Fades seen with debug logging on: both smart.
+- Hit rate, with debug logging on from 11:50 to 12:17 on Downstairs, real listening, old look-ahead timing: 8 of 8 fades smart, none fell back to standard.
+  - Styles: 6 segues, 2 quick cuts, 1 tempo blend.
+  - Tempo gaps ranged from 1% to 52%.
+  - The incoming analysis finished 15–93 s before each fade (median about 42 s).
+  - No worker outages, and every analysis was a cold-free warm run of about 40–48 s.
+  - The 2.11.3-sfr1 timing fix should add about 60–70 s to every margin.
+- First two fades looked at in detail:
   - Featherstone → Bloom: a 2-bar quick cut, 112 → 96 BPM.
   - Bloom → Daylight: a tempo blend, 96 → 97 BPM.
 - Timing risk:
