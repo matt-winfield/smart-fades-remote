@@ -15,6 +15,7 @@ from .constants import (
     ANALYZE_ON_REMOTE,
     CONF_ANALYSIS_STATUS,
     CONF_ANALYZE_ON,
+    CONF_LOOK_AHEAD,
     CONF_WORKER_TOKEN,
     CONF_WORKER_URL,
 )
@@ -66,6 +67,15 @@ def smart_fades_config_entries(
         ConfigEntry(
             key=CONF_WORKER_TOKEN,
             type=ConfigEntryType.SECURE_STRING,
+            required=False,
+            depends_on=CONF_ANALYZE_ON,
+            depends_on_value=ANALYZE_ON_REMOTE,
+            requires_reload=True,
+        ),
+        ConfigEntry(
+            key=CONF_LOOK_AHEAD,
+            type=ConfigEntryType.BOOLEAN,
+            default_value=True,
             required=False,
             depends_on=CONF_ANALYZE_ON,
             depends_on_value=ANALYZE_ON_REMOTE,

@@ -16,6 +16,8 @@ CONF_WORKER_TOKEN: Final = "worker_token"  # noqa: S105 - config key
 ANALYZE_ON_LOCAL: Final = "local"
 ANALYZE_ON_REMOTE: Final = "remote"
 CONF_ANALYSIS_STATUS: Final = "analysis_status"
+# Whether a remote worker gets the next queued track early (see lookahead.py).
+CONF_LOOK_AHEAD: Final = "look_ahead"
 
 # HTTP API of the remote analysis worker (see worker.py). The /v1 prefix is the protocol
 # version: change it for any change an older client or worker cannot handle.

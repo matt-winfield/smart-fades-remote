@@ -15,6 +15,7 @@ from music_assistant.models.audio_analysis import AudioAnalysisError
 from music_assistant.providers.smart_fades.constants import (
     ANALYZE_ON_REMOTE,
     CONF_ANALYZE_ON,
+    CONF_LOOK_AHEAD,
     CONF_WORKER_TOKEN,
     CONF_WORKER_URL,
 )
@@ -90,7 +91,13 @@ def make_provider(
 
     async def make(url: str, token: str = TOKEN) -> RemoteSmartFadesProvider:
         mass, config = make_mass_and_config(
-            {CONF_ANALYZE_ON: ANALYZE_ON_REMOTE, CONF_WORKER_URL: url, CONF_WORKER_TOKEN: token},
+            {
+                CONF_ANALYZE_ON: ANALYZE_ON_REMOTE,
+                CONF_WORKER_URL: url,
+                CONF_WORKER_TOKEN: token,
+                # look-ahead has its own tests (test_lookahead.py)
+                CONF_LOOK_AHEAD: False,
+            },
             http_session,
         )
         manifest = MagicMock()

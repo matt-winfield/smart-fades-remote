@@ -141,3 +141,9 @@ Every request carries the worker's token and the expected `analysis_version`; th
 When the worker can't be used (unreachable, wrong token, another analysis version), the track is not analyzed and gets a standard crossfade. This is logged once when it starts and once when it ends, and it is not recorded as an analysis failure, so the track is analyzed on a later play. A failure the analysis itself reports, such as no beat found, comes back as HTTP 422 and is recorded as it would be locally. A server error or dropped connection is retried once, as it is often a worker that is (re)starting.
 
 The worker serves plain HTTP. Beyond a trusted local network, put it behind HTTPS.
+
+### Look-ahead
+
+A smart fade needs both tracks analyzed, and analysis runs on a track's audio buffer as it fills. Music Assistant prepares the next track's buffer only shortly before the fade, which leaves a worker too little time, so the first fade into a new track would be a standard one. With the **Analyze the next track ahead** setting (`look_ahead`, on by default), `lookahead.py` asks for that buffer early instead, through `prepare_next_audio_buffer`, the call Music Assistant uses itself. Playback then reuses the buffer, so the track is still downloaded once.
+
+Every 10 seconds it looks at each playing queue that will smart-fade. It follows the item the stream produces (`index_in_buffer`), not the one heard, as the fade is planned when the stream reaches the end of an item, which can be a minute or more ahead on players that buffer a lot. 15 seconds after the stream starts an item, once that item's own buffer is ready, it prepares the next one, unless an analysis of it is stored already. Until the next track is played, its prepared buffer is kept from expiring.

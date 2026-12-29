@@ -31,6 +31,7 @@ from music_assistant.models.audio_analysis_provider import (
 from .config import smart_fades_config_entries
 from .constants import (
     ANALYSIS_VERSION,
+    CONF_LOOK_AHEAD,
     CONF_WORKER_TOKEN,
     CONF_WORKER_URL,
     HEADER_ANALYSIS_VERSION,
@@ -38,6 +39,7 @@ from .constants import (
     WORKER_ANALYZE_PATH,
     WORKER_INFO_PATH,
 )
+from .lookahead import LookAhead
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -94,6 +96,12 @@ class RemoteSmartFadesProvider(AudioAnalysisProvider):
         # what the worker said about itself when it was last checked
         self._worker_info: dict[str, Any] = {}
         self._checked_at: float | None = None
+        self._look_ahead: LookAhead | None = None
+
+    @property
+    def worker_usable(self) -> bool:
+        """Return whether the worker could be used when it was last checked or used."""
+        return self._checked_at is not None and self._worker_error is None
 
     async def get_config_entries(self) -> tuple[ConfigEntry, ...]:
         """Return the Smart Fades settings, with the worker's status."""
@@ -115,6 +123,15 @@ class RemoteSmartFadesProvider(AudioAnalysisProvider):
         self._url = str(self.get_config_value(CONF_WORKER_URL) or "")
         self._token = str(self.get_config_value(CONF_WORKER_TOKEN) or "")
         await self._worker_available()
+        if self.get_config_value(CONF_LOOK_AHEAD, True):
+            self._look_ahead = LookAhead(self)
+            self._look_ahead.start()
+
+    async def unload(self, is_removed: bool = False) -> None:
+        """Stop look-ahead, then unload."""
+        if self._look_ahead is not None:
+            await self._look_ahead.stop()
+        await super().unload(is_removed)
 
     async def process_pcm_chunk(self, session_id: str, pcm_chunk: bytes) -> None:
         """Encode a chunk of the track's audio."""

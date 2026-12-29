@@ -19,6 +19,10 @@
       "label": "Worker token",
       "description": "The bearer token the worker was deployed with."
     },
+    "look_ahead": {
+      "label": "Analyze the next track ahead",
+      "description": "Analyze the next queued track while the current one plays, so the first fade into it can be a smart one. Its audio is buffered earlier than usual and playback reuses it, so it is still downloaded only once."
+    },
     "analysis_status": {
       "label": "Status ({0}): {1}"
     }
