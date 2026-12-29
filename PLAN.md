@@ -101,3 +101,13 @@ Goal: run Smart Fades analysis on a local machine (the default, same as today) o
 - Cloud: Cloudflare first, reusing the existing Cloudflare and Pulumi setup in ~/dev/infrastructure. AWS comes later, if at all.
 - Repo: ~/dev/smart-fades-remote, pushed to a private GitHub repo at first, and made public only if the proof of concept proves viable and worth sharing.
 - Scope of our version: only the Smart Fades plugin folder (plus the worker and deploy files), never a fork of all of Music Assistant.
+
+## 2026-12-29: one codebase, no fork
+
+The fork (`smart_fades/` with `facade.py`/`backends.py`, and `worker/`) is gone. Both the
+Pi app and the Cloudflare worker now run the upstream pull request branch's Smart Fades
+folder byte for byte, on the official 2.11.3 server image, and the worker image is the
+branch's own `Dockerfile.smart-fades-worker` (the model is baked in, because Cloudflare
+Containers have no persistent storage). Their versions record the branch commit, and
+`scripts/check-drift.sh` fails if either is behind the branch. The settings keys changed with
+it (`analyze_on`, `worker_url`, `worker_token`), so they were set again after the switch.

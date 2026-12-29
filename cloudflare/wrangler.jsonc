@@ -8,8 +8,11 @@
     {
       "class_name": "Analyzer",
       // built from the repo root: the image needs the smart_fades folder and the worker
-      "image": "../worker/Dockerfile",
-      "image_build_context": "..",
+      // the pull request branch's own worker Dockerfile, built FROM the server image with
+      // the branch's Smart Fades folder (scripts/deploy-worker.sh builds both)
+      "image": "../.build/Dockerfile.smart-fades-worker",
+      "image_build_context": "../.build",
+      "image_vars": { "BASE_IMAGE": "smart-fades-server:deploy" },
       // 1/2 vCPU, 4 GiB: the models need ~0.4 GiB idle and peak at ~1.4 GiB while analysing.
       // Memory and disk are billed as provisioned while the instance runs, so smaller is cheaper.
       "instance_type": "standard-1",

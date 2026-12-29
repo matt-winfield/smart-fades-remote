@@ -24,8 +24,9 @@ export default {
       return json(401, { error: "invalid token" });
     }
     if (request.method === "GET" && pathname === "/v1/info") {
-      // answered here, so checking the worker never wakes (and bills) a container
-      return json(200, { ...workerInfo, ready: true, served_by: "cloudflare-worker" });
+      // answered here, so checking the worker never wakes (and bills) a container; it is the
+      // image's own /v1/info, read at deploy time (scripts/deploy-worker.sh)
+      return json(200, workerInfo);
     }
     if (request.method === "POST" && pathname === "/v1/analyze") {
       return analyze(request, env);
@@ -34,7 +35,10 @@ export default {
   },
 };
 
-/** The analysis worker image (worker/Dockerfile), started on demand and stopped when idle. */
+/**
+ * The worker image (the branch's Dockerfile.smart-fades-worker), started on demand and
+ * stopped when idle.
+ */
 export class Analyzer extends Container<Env> {
   defaultPort = 8080;
   // Stop soon after each analysis: the instance is billed for as long as it runs, and tracks
@@ -42,8 +46,12 @@ export class Analyzer extends Container<Env> {
   sleepAfter = "30s";
   // the models are baked into the image, so the container needs no internet access
   enableInternet = false;
-  // only this Worker can reach the container, and it checks the token first
-  envVars = { SFR_ALLOW_NO_TOKEN: "1" };
+
+  constructor(ctx: ConstructorParameters<typeof Container<Env>>[0], env: Env) {
+    super(ctx, env);
+    // the worker checks the same token again, as it does anywhere else
+    this.envVars = { SMART_FADES_WORKER_TOKEN: env.SFR_TOKEN };
+  }
 }
 
 async function analyze(request: Request, env: Env): Promise<Response> {
@@ -56,12 +64,13 @@ async function analyze(request: Request, env: Env): Promise<Response> {
   for (let attempt = 1; attempt <= START_ATTEMPTS; attempt++) {
     try {
       const response = await container.fetch(new Request(request, { method: "POST", body }));
-      // the analysis server always answers JSON; a plain-text server error comes from the
-      // container platform (no capacity yet, still starting, instance limit during a rollout)
+      // retried: a plain-text server error, which comes from the container platform (no
+      // capacity yet, still starting, instance limit during a rollout), and the worker's 503
+      // while a cold container loads its models
       const fromPlatform =
         response.status >= 500 &&
         !(response.headers.get("content-type") ?? "").includes("application/json");
-      if (!fromPlatform) {
+      if (!fromPlatform && response.status !== 503) {
         return response;
       }
       lastError = (await response.text()).slice(0, 200);
