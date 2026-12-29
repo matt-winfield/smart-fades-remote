@@ -10,8 +10,9 @@
       // built from the repo root: the image needs the smart_fades folder and the worker
       "image": "../worker/Dockerfile",
       "image_build_context": "..",
-      // 1 vCPU, 6 GiB: the models need ~0.4 GiB idle and well under 2 GiB while analysing
-      "instance_type": "standard-2",
+      // 1/2 vCPU, 4 GiB: the models need ~0.4 GiB idle and peak at ~1.4 GiB while analysing.
+      // Memory and disk are billed as provisioned while the instance runs, so smaller is cheaper.
+      "instance_type": "standard-1",
       "max_instances": 2
     }
   ],

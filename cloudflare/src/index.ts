@@ -37,7 +37,9 @@ export default {
 /** The analysis worker image (worker/Dockerfile), started on demand and stopped when idle. */
 export class Analyzer extends Container<Env> {
   defaultPort = 8080;
-  sleepAfter = "3m";
+  // Stop soon after each analysis: the instance is billed for as long as it runs, and tracks
+  // arrive minutes apart. A request in flight keeps it awake, however long it takes.
+  sleepAfter = "30s";
   // the models are baked into the image, so the container needs no internet access
   enableInternet = false;
   // only this Worker can reach the container, and it checks the token first
