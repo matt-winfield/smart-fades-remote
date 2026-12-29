@@ -9,7 +9,9 @@ Keep it short; maintainers asked for the minimum needed to get the intent across
 
 **What:** an option in the Smart Fades provider to send the analysis to a remote worker, not run it locally. The default stays local and behaves exactly as it does today.
 
-**Why:** Smart Fades' analysis needs AVX2 and a fair amount of RAM, so it can't run on a Raspberry Pi or on many low-power NAS CPUs, which are common places to run Music Assistant. Playback on those machines is fine; only the analysis is too heavy.
+**Why:** the analysis has hardware requirements that many Music Assistant hosts don't meet: AVX2 on x86, which rules out the Celeron and Atom CPUs in a lot of NAS boxes, and at least 4 GB of RAM (6 GB recommended). A 4 GB Raspberry Pi 4 reports 3.8 GB, so the provider refuses to load on it. Playback on those machines is fine; only the analysis is too heavy. The earlier threads show how many people this affects, and why a slow software fallback was ruled out:
+- https://github.com/orgs/music-assistant/discussions/5686
+- https://github.com/music-assistant/support/issues/5673
 
 **What I've tried:** I run a fork of the Smart Fades provider with these changes:
 - A "processing mode" setting: local (the default) or remote, plus a URL and token for the worker.
