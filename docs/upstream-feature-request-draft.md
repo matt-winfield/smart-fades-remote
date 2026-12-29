@@ -1,7 +1,7 @@
 <!--
 Draft only. Under the Open Home Foundation AI policy, post this yourself, in your own words,
 after checking every claim. Don't let a tool post it. Feature requests go in
-https://github.com/orgs/music-assistant/discussions (Feature Requests category).
+https://github.com/music-assistant/support/discussions/new?category=feature-requests-and-ideas.
 Keep it short; maintainers asked for the minimum needed to get the intent across.
 -->
 
