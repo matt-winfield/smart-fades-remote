@@ -83,6 +83,9 @@ Goal: run Smart Fades analysis on a local machine (the default, same as today) o
   - The incoming analysis finished 15–93 s before each fade (median about 42 s).
   - No worker outages, and every analysis ran on a warm container, taking about 40–48 s.
   - The 2.11.3-sfr1 timing fix should add about 60–70 s to every margin.
+- After moving the worker to standard-1 with a 30 s sleepAfter (2026-12-29, 15:28–15:41): 4 of 4 fades smart.
+  - Round trips took 64–67 s including a cold start, against about 40 s on a warm standard-2.
+  - The analysis still finished 91–121 s before each fade, thanks to the stream-timed look-ahead.
 - First two fades looked at in detail:
   - Featherstone → Bloom: a 2-bar quick cut, 112 → 96 BPM.
   - Bloom → Daylight: a tempo blend, 96 → 97 BPM.

@@ -9,7 +9,7 @@ Keep it short; maintainers asked for the minimum needed to get the intent across
 
 **What:** an option in the Smart Fades provider to send the analysis to a remote worker, not run it locally. The default stays local and behaves exactly as it does today.
 
-**Why:** the analysis has hardware requirements that many Music Assistant hosts don't meet: AVX2 on x86, which rules out the Celeron and Atom CPUs in a lot of NAS boxes, and at least 4 GB of RAM (6 GB recommended). A 4 GB Raspberry Pi 4 reports 3.8 GB, so the provider refuses to load on it. Playback on those machines is fine; only the analysis is too heavy. The earlier threads show how many people this affects, and why a slow software fallback was ruled out:
+**Why:** the analysis has hardware requirements that many Music Assistant hosts don't meet: AVX2 on x86, which rules out the Celeron and Atom CPUs in a lot of NAS boxes, and at least 4 GB of RAM (6 GB recommended). A 4 GB Raspberry Pi passes the check, but the provider's own warning says hosts near the minimum may run out of memory, and on a Pi that also runs Home Assistant the analysis competes with playback for CPU and memory. Playback on those machines is fine; only the analysis is too heavy. The earlier threads show how many people this affects, and why a slow software fallback was ruled out:
 - https://github.com/orgs/music-assistant/discussions/5686
 - https://github.com/music-assistant/support/issues/5673
 
