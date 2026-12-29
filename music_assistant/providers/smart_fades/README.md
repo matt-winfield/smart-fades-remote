@@ -81,3 +81,63 @@ Per-block RMS energy (100ms windows) and spectral centroid (per-hop-frame via to
 A dedicated stateful soxr stream resamples source PCM to 16kHz for FireRed AED. Online Kaldi fbank extraction uses the reference 80-bin, 25ms frame, 10ms shift configuration with fixed CMVN. The bundled model has 588,931 parameters and is about 2.3MB. FireRed inference runs concurrently with the sequential beat-then-key branch through the shared analysis worker limits. Long inputs are processed in bounded chunks with model context.
 
 FireRed's `max(speech, singing)` probabilities are averaged at 100ms resolution, then resampled to 1800 fixed bins spanning the track duration for `AudioAnalysisData.vocal_activity`. FireRedVAD source and AED model weights are Apache-2.0 licensed; attribution is recorded in the project `NOTICE`.
+
+## Remote analysis
+
+The analysis can run on another machine instead, for servers that don't meet the requirements (see `resource_warning` in `strings.json`) or are better kept free for playback. The **Where to analyze** setting chooses where, and `setup()` sets up the provider class for it:
+
+- `SmartFadesProvider` (`provider.py`): this machine, when it meets the requirements.
+- `UnsupportedSmartFadesProvider` (`unsupported.py`): this machine, when it doesn't. The hardware check no longer fails the setup: the provider loads, so its settings can still be opened to choose a remote worker, but it declines every track and logs why once.
+- `RemoteSmartFadesProvider` (`remote.py`): a remote worker. It skips the hardware check and imports no torch.
+
+All three are ordinary audio analysis providers with the same settings (`config.py`), including a status line saying whether analysis can run and why not. Changing where to analyze, or the worker, reloads the provider.
+
+With a remote worker, each track goes:
+
+```
+PCM chunks (1s)
+        │
+        ▼
+   ffmpeg: mono FLAC, encoded as the track streams
+        │
+        ▼  POST /v1/analyze (when the track ends)
+   Worker (worker.py): SmartFadesProvider, as above
+        │
+        ▼
+   AudioAnalysisData, stored like a local analysis
+```
+
+The worker runs from the Music Assistant image of the same version (`Dockerfile.smart-fades-worker`), so it analyzes with the same code and models. It analyzes one track at a time; the provider sends at most two at once.
+
+### Running a worker
+
+The worker image is the server image of the same version, with the Beat This! checkpoint (which the server downloads on first use) baked in, so the worker needs no persistent storage or internet access. From a checkout of this repository at the server's version, on any machine that meets the requirements above:
+
+```bash
+docker build -f Dockerfile.smart-fades-worker \
+    --build-arg BASE_IMAGE=ghcr.io/music-assistant/server:<the server's version> \
+    -t smart-fades-worker .
+docker run -d --restart unless-stopped -p 8080:8080 \
+    -e SMART_FADES_WORKER_TOKEN=<a long random token> smart-fades-worker
+```
+
+Then, in the Smart Fades settings, set **Where to analyze** to *Remote worker*, **Worker URL** to `http://<that machine>:8080` and **Worker token** to the same token. The status line shows whether the worker can be used.
+
+`PORT` (default 8080) and `SMART_FADES_WORKER_LOG_LEVEL` (default `INFO`) can also be set. The models load in the background when the worker starts; until they have, `/v1/analyze` answers 503.
+
+### Worker API
+
+Any server that implements this can be a worker, for example one hosted elsewhere in front of the command above. Every request has the header `Authorization: Bearer <token>`.
+
+| Request | Answer |
+| --- | --- |
+| `GET /v1/info` | `{"protocol": "1.0", "analysis_version": 3, "music_assistant_version": "..."}`: the provider uses the worker only if `analysis_version` matches its own, and shows the rest in its status. |
+| `POST /v1/analyze`, body: the track as mono FLAC (`Content-Type: audio/flac`), headers `X-Smart-Fades-Analysis-Version` and `X-Smart-Fades-Sample-Rate` (of the FLAC) | `{"analysis": {...}}`: an `AudioAnalysisData` as a dict (`to_dict()`). |
+
+Errors are JSON, `{"error": "<reason>"}`: 401 for a wrong token, 409 for another analysis version, 400 for a missing header or audio that can't be decoded, 422 when the analysis fails (as `AudioAnalysisError`), and 503 while the models load or if they failed to.
+
+Every request carries the worker's token and the expected `analysis_version`; the worker refuses a different version, so a server and worker of different releases never store a mismatched analysis. The provider checks the worker when it loads, and again before a track once the last check is old (30 minutes after a success, 1 minute after a failure).
+
+When the worker can't be used (unreachable, wrong token, another analysis version), the track is not analyzed and gets a standard crossfade. This is logged once when it starts and once when it ends, and it is not recorded as an analysis failure, so the track is analyzed on a later play. A failure the analysis itself reports, such as no beat found, comes back as HTTP 422 and is recorded as it would be locally. A server error or dropped connection is retried once, as it is often a worker that is (re)starting.
+
+The worker serves plain HTTP. Beyond a trusted local network, put it behind HTTPS.

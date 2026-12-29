@@ -1,0 +1,25 @@
+# syntax=docker/dockerfile:1
+#
+# Smart Fades worker: analyzes tracks for Music Assistant servers whose Smart Fades
+# "Where to analyze" setting is a remote worker, see
+# music_assistant/providers/smart_fades/README.md. Build it from the server image of the
+# same version as the servers it analyzes for:
+#
+#   docker build -f Dockerfile.smart-fades-worker \
+#       --build-arg BASE_IMAGE=ghcr.io/music-assistant/server:<version> -t smart-fades-worker .
+#
+ARG BASE_IMAGE=ghcr.io/music-assistant/server:latest
+FROM $BASE_IMAGE
+
+# The server downloads the Beat This! checkpoint the first time it loads the models. Bake it
+# into the image instead, so a worker without persistent storage (or internet access) does
+# not download it again on every start.
+ENV TORCH_HOME=/opt/torch
+RUN /app/venv/bin/python -c "from beat_this.inference import Spect2Frames; Spect2Frames(checkpoint_path='small0', device='cpu')"
+
+LABEL \
+    org.opencontainers.image.title="Music Assistant Smart Fades worker" \
+    org.opencontainers.image.description="Analyzes tracks for Music Assistant servers that use a remote worker for Smart Fades."
+
+EXPOSE 8080
+ENTRYPOINT ["/usr/bin/tini", "-s", "--", "/app/venv/bin/python", "-m", "music_assistant.providers.smart_fades.worker"]

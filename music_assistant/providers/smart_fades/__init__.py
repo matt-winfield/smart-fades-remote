@@ -1,4 +1,4 @@
-"""Smart Fades audio analysis provider."""
+"""Smart Fades audio analysis provider, analyzing on this machine or on a remote worker."""
 
 from __future__ import annotations
 
@@ -12,6 +12,8 @@ from music_assistant.helpers.util import (
     verify_system_meets_requirements,
 )
 
+from .constants import ANALYZE_ON_REMOTE, CONF_ANALYZE_ON
+
 if TYPE_CHECKING:
     from music_assistant_models.config_entries import ProviderConfig
     from music_assistant_models.enums import ProviderFeature
@@ -20,6 +22,8 @@ if TYPE_CHECKING:
     from music_assistant.mass import MusicAssistant
 
     from .provider import SmartFadesProvider
+    from .remote import RemoteSmartFadesProvider
+    from .unsupported import UnsupportedSmartFadesProvider
 
 SUPPORTED_FEATURES: set[ProviderFeature] = set()
 
@@ -41,8 +45,19 @@ async def setup(
     config: ProviderConfig,
     *,
     auto_setup: bool = False,
-) -> SmartFadesProvider:
-    """Set up the Smart Fades provider."""
+) -> SmartFadesProvider | RemoteSmartFadesProvider | UnsupportedSmartFadesProvider:
+    """
+    Set up the Smart Fades provider, with the class for where the settings say to analyze.
+
+    Hardware that can't analyze locally never fails the setup: the provider still loads,
+    so its settings can be opened to choose a remote worker, and declines every track.
+    """
+    if config.get_value(CONF_ANALYZE_ON) == ANALYZE_ON_REMOTE:
+        # A remote worker analyzes, so this host needs neither the hardware nor the
+        # torch/beat_this stack that local analysis does.
+        from .remote import RemoteSmartFadesProvider  # noqa: PLC0415
+
+        return RemoteSmartFadesProvider(mass, manifest, config, SUPPORTED_FEATURES)
     if auto_setup and not system_meets_requirements(
         min_memory_gb=RECOMMENDED_RAM_GB, min_cpu_cores=RECOMMENDED_CPU_CORES
     ):
@@ -54,12 +69,19 @@ async def setup(
         raise UnsupportedSystemError(msg)
     # Gate before importing the provider module so the heavy torch/beat_this stack is
     # never imported on a host that does not meet the minimal requirements.
-    await verify_system_meets_requirements(
-        feature_name="Smart Fades",
-        min_memory_gb=MIN_RAM_GB,
-        min_cpu_cores=MIN_CPU_CORES,
-        require_ml_inference=True,
-    )
+    try:
+        await verify_system_meets_requirements(
+            feature_name="Smart Fades",
+            min_memory_gb=MIN_RAM_GB,
+            min_cpu_cores=MIN_CPU_CORES,
+            require_ml_inference=True,
+        )
+    except UnsupportedSystemError as err:
+        from .unsupported import UnsupportedSmartFadesProvider  # noqa: PLC0415
+
+        return UnsupportedSmartFadesProvider(
+            mass, manifest, config, SUPPORTED_FEATURES, reason=str(err)
+        )
     # the torch/beat_this stack takes many seconds to import, which would stall the event
     # loop for the whole duration, so hand it to the import thread like any other module
     module = await import_module_in_thread(".provider", "music_assistant.providers.smart_fades")

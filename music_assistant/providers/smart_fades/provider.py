@@ -12,21 +12,20 @@ import numpy as np
 import soxr
 import torch
 from beat_this.inference import Spect2Frames, aggregate_prediction, split_piece
-from music_assistant_models.config_entries import ConfigEntry
-from music_assistant_models.enums import ConfigEntryType, MediaType
+from music_assistant_models.enums import MediaType
 from music_assistant_models.errors import SetupFailedError
 from torchaudio.transforms import SpectralCentroid
 
 from music_assistant.constants import VERBOSE_LOG_LEVEL
 from music_assistant.helpers.datetime import utc
-from music_assistant.helpers.util import system_meets_requirements
 from music_assistant.models.audio_analysis import AudioAnalysisData, AudioAnalysisError
 from music_assistant.models.audio_analysis_provider import (
     ACCUMULATING_ANALYSIS_MAX_DURATION_SECONDS,
     AudioAnalysisProvider,
 )
 
-from . import RECOMMENDED_CPU_CORES, RECOMMENDED_RAM_GB
+from .config import smart_fades_config_entries
+from .constants import ANALYSIS_VERSION
 from .dbn_postprocessor import DBNDownBeatTracker
 from .feature_extractor import AdvancedBeatFeatureExtractor
 from .helpers import (
@@ -48,7 +47,7 @@ from .vocal_activity import (
 
 if TYPE_CHECKING:
     import numpy.typing as npt
-    from music_assistant_models.config_entries import ProviderConfig
+    from music_assistant_models.config_entries import ConfigEntry, ProviderConfig
     from music_assistant_models.enums import ProviderFeature
     from music_assistant_models.media_items import AudioFormat
     from music_assistant_models.provider import ProviderManifest
@@ -114,8 +113,7 @@ class SmartFadesProvider(AudioAnalysisProvider):
     """Smart fades audio analysis provider using Beat This for beat tracking."""
 
     max_analysis_duration = ACCUMULATING_ANALYSIS_MAX_DURATION_SECONDS
-    # v3: FireRed AED vocal activity
-    analysis_version = 3
+    analysis_version = ANALYSIS_VERSION
     # We only want to analyze tracks
     media_types = frozenset({MediaType.TRACK})
     has_unloadable_models = True
@@ -137,16 +135,8 @@ class SmartFadesProvider(AudioAnalysisProvider):
 
     async def get_config_entries(self) -> tuple[ConfigEntry, ...]:
         """Return config entries for this provider."""
-        return (
-            ConfigEntry(
-                key="resource_warning",
-                type=ConfigEntryType.ALERT,
-                required=False,
-                hidden=system_meets_requirements(
-                    min_memory_gb=RECOMMENDED_RAM_GB,
-                    min_cpu_cores=RECOMMENDED_CPU_CORES,
-                ),
-            ),
+        return smart_fades_config_entries(
+            self, "this machine", "Available: analyzing on this machine"
         )
 
     async def handle_async_init(self) -> None:
