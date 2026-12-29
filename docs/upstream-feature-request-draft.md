@@ -17,6 +17,6 @@ Keep it short; maintainers asked for the minimum needed to get the intent across
 - If the worker is unavailable, nothing is stored and that track gets a standard crossfade. The log says why.
 - An optional look-ahead prepares the next queued track early, so its analysis is finished before the fade.
 
-It has run on a Pi 4 for a few days with a grouped Sonos and Cast player: every fade I logged was a smart one.
+It has run on a Pi 4 for two days with a grouped Sonos and Cast player: every fade I logged was a smart one.
 
 **Question:** would a remote backend like this fit the provider, and if so, would you prefer a generic HTTP backend in core, or a hook that lets another provider supply the analysis?
