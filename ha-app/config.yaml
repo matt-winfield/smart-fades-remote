@@ -3,10 +3,10 @@
 # Differences from upstream: name, slug, version, built locally (no image), backup:ro map
 # and the migrate_backup option used once to import the official app's data.
 name: Music Assistant (Smart Fades remote)
-version: 2.11.1-sfr7
+version: 2.11.3-sfr1
 slug: music_assistant_sf
 description: >-
-  Music Assistant 2.11.1 with a Smart Fades plugin that can analyse on a remote worker.
+  Music Assistant 2.11.3 with a Smart Fades plugin that can analyse on a remote worker.
 url: https://music-assistant.io
 arch:
   - amd64

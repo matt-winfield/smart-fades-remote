@@ -2,6 +2,9 @@
 #   docker build -f worker/Dockerfile -t smart-fades-worker .
 # The base is the official Music Assistant image of the version the plugin targets, so the
 # worker analyzes with exactly the code (and models) a local install would run.
+# The worker needs rebuilding only when a release changes the Smart Fades analysis files or
+# analysis_version (see scripts/upstream_check.py); it stays compatible with later Music
+# Assistant versions otherwise, so this can lag behind the version the Pi app runs.
 ARG MA_VERSION=2.11.1
 FROM ghcr.io/music-assistant/server:${MA_VERSION}
 

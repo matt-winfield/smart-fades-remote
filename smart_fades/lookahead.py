@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import inspect
+import time
 from typing import TYPE_CHECKING, Any, Final
 
 from music_assistant_models.enums import MediaType, PlaybackState
@@ -30,8 +31,8 @@ if TYPE_CHECKING:
 
 # How often the queues are looked at.
 POLL_SECONDS: Final = 10.0
-# How far into the current track before its successor is prepared, so the current
-# track's own download and analysis have the network and the worker to themselves.
+# How long after the stream starts a track before the track after it is prepared, so the
+# streamed track's own download and analysis have the network and the worker to themselves.
 START_AFTER_SECONDS: Final = 15.0
 
 
@@ -45,6 +46,7 @@ class LookAhead:
         aa_domain: str,
         analysis_version: int,
         backend_ok: Callable[[], bool],
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         """
         Initialize look-ahead; call ``start`` to run it.
@@ -55,12 +57,16 @@ class LookAhead:
         :param aa_domain: Domain the analyses are stored under.
         :param analysis_version: Analysis version a stored analysis must have to count.
         :param backend_ok: Whether the analysis backend is currently available.
+        :param clock: Monotonic clock, replaceable in tests.
         """
         self._mass = mass
         self._get_logger = logger
         self._aa_domain = aa_domain
         self._analysis_version = analysis_version
         self._backend_ok = backend_ok
+        self._clock = clock
+        # per queue: the item its stream is producing, and since when
+        self._streaming: dict[str, tuple[str, float]] = {}
         self._task: asyncio.Task[None] | None = None
         # per queue: the next item already prepared ahead
         self._prepared: dict[str, str] = {}
@@ -93,12 +99,14 @@ class LookAhead:
             self._task = None
         self._prepared.clear()
         self._reasons.clear()
+        self._streaming.clear()
 
     def _missing_apis(self) -> list[str]:
         queues = self._mass.player_queues
         streams = self._mass.streams
         wanted: list[tuple[str, Any, str, tuple[str, ...]]] = [
             ("player_queues.all", queues, "all", ()),
+            ("player_queues.get_item", queues, "get_item", ("queue_id", "item_id_or_index")),
             ("player_queues.get_next_item", queues, "get_next_item", ("queue_id", "cur_index")),
             ("player_queues.get_playback_protocol", queues, "get_playback_protocol", ("queue_id",)),
             (
@@ -158,15 +166,30 @@ class LookAhead:
 
     async def _look_ahead(self, queue: Any) -> str | None:
         """Prepare the queue's next track if it needs it; return why not, None if idle."""
-        current = queue.current_item
-        if queue.state != PlaybackState.PLAYING or current is None:
-            return None
-        if (queue.elapsed_time or 0) < START_AFTER_SECONDS:
+        if queue.state != PlaybackState.PLAYING or queue.current_item is None:
+            self._streaming.pop(queue.queue_id, None)
             return None
         if (why := self._why_no_smart_fade(queue)) is not None:
             return why
-        next_item = self._mass.player_queues.get_next_item(queue.queue_id, current.queue_item_id)
-        if next_item is None or next_item.queue_item_id == current.queue_item_id:
+        # The fade is planned when the stream reaches the end of the track it is producing,
+        # which runs well ahead of what is heard (a minute or more for buffered group
+        # players), so time look-ahead from the stream, not from the current item.
+        streamed = self._streamed_item(queue)
+        if streamed is None:
+            return None
+        since = self._streaming.get(queue.queue_id)
+        if since is None or since[0] != streamed.queue_item_id:
+            self._streaming[queue.queue_id] = (streamed.queue_item_id, self._clock())
+            return None
+        if self._clock() - since[1] < START_AFTER_SECONDS:
+            return None
+        # prepare_next_audio_buffer replaces a preparation running for another item, so
+        # only ask once Music Assistant's own preparation of the streamed item is done
+        details = streamed.streamdetails
+        if details is None or details.buffer is None or not details.buffer.is_valid():
+            return f"waiting for the buffer of {streamed.name}, which is being streamed"
+        next_item = self._mass.player_queues.get_next_item(queue.queue_id, streamed.queue_item_id)
+        if next_item is None or next_item.queue_item_id == streamed.queue_item_id:
             return "no next track"
         if next_item.media_type != MediaType.TRACK or not next_item.duration:
             return f"{next_item.name} is not a track with a known duration"
@@ -192,8 +215,15 @@ class LookAhead:
             next_item.name,
             queue.display_name,
         )
-        self._mass.player_queues.prepare_next_audio_buffer(queue.queue_id, current.queue_item_id)
+        self._mass.player_queues.prepare_next_audio_buffer(queue.queue_id, streamed.queue_item_id)
         return None
+
+    def _streamed_item(self, queue: Any) -> Any:
+        """Return the item the queue's stream is producing: the one in the player's buffer."""
+        index = queue.index_in_buffer if queue.index_in_buffer is not None else queue.current_index
+        if index is None:
+            return queue.current_item
+        return self._mass.player_queues.get_item(queue.queue_id, index) or queue.current_item
 
     async def _is_analysed(self, item: Any) -> bool:
         """Return whether the queue item has an analysis at the current version."""

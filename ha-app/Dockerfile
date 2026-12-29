@@ -1,4 +1,4 @@
-ARG BUILD_FROM=ghcr.io/music-assistant/server:2.11.1
+ARG BUILD_FROM=ghcr.io/music-assistant/server:2.11.3
 FROM ${BUILD_FROM}
 
 ENV SITE=/app/venv/lib/python3.14/site-packages
