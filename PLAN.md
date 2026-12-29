@@ -82,7 +82,7 @@ Goal: run Smart Fades analysis on a local machine (the default, same as today) o
   - Bloom → Daylight: a tempo blend, 96 → 97 BPM.
 - Timing risk:
   - In flow mode, the next item's stream details sometimes arrive only about 1 minute before the fade. Look-ahead waited for them, so Bloom's analysis finished only 15 s before its fade, against 71 s for Daylight.
-  - Fix to do: call `prepare_next_audio_buffer` without waiting for the stream details (it loads them itself), and check "already analysed" from the queue item's provider mappings.
+  - Fixed in 2.11.1-sfr7 (committed 2026-12-29, not yet deployed): look-ahead no longer waits for the stream details. Before they load, it checks "already analysed" against the track's provider mappings, then calls `prepare_next_audio_buffer`, which loads them itself. `tests/test_lookahead.py` covers it.
 
 ## Decisions
 - Cloud: Cloudflare first, reusing the existing Cloudflare and Pulumi setup in ~/dev/infrastructure. AWS comes later, if at all.

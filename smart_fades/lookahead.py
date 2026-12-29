@@ -171,14 +171,11 @@ class LookAhead:
         if next_item.media_type != MediaType.TRACK or not next_item.duration:
             return f"{next_item.name} is not a track with a known duration"
         details = next_item.streamdetails
-        if details is None:
-            # Music Assistant loads them shortly after the current track starts
-            return f"waiting for the stream details of {next_item.name}"
         # radio and live sources are no tracks with a duration, so they never get this far;
         # is_realtime is no sign of one: YouTube Music sets it for every (throttled) track
-        if details.media_type != MediaType.TRACK:
+        if details is not None and details.media_type != MediaType.TRACK:
             return f"{next_item.name} is not a track"
-        if (buffer := details.buffer) is not None and buffer.is_valid():
+        if details is not None and (buffer := details.buffer) is not None and buffer.is_valid():
             # checking validity counts as use, which keeps an unread buffer from timing out
             # before the transition reaches it
             return f"{next_item.name} is buffered (kept alive until the fade)"
@@ -186,11 +183,10 @@ class LookAhead:
             # prepared already and since released (skipped, or timed out): leave it to playback
             return f"{next_item.name} was prepared already"
         self._prepared[queue.queue_id] = next_item.queue_item_id
-        stored = await self._mass.streams.audio_analysis.get_audio_analysis_version(
-            details.item_id, details.provider, self._aa_domain
-        )
-        if stored == self._analysis_version:
+        if await self._is_analysed(next_item):
             return f"{next_item.name} is analysed already"
+        # no need to wait for the stream details: in flow mode Music Assistant can load them
+        # only a minute before the fade, and this call loads them itself before buffering
         self._logger.debug(
             "Look-ahead: preparing %s on %s so it is analysed before the fade",
             next_item.name,
@@ -198,6 +194,26 @@ class LookAhead:
         )
         self._mass.player_queues.prepare_next_audio_buffer(queue.queue_id, current.queue_item_id)
         return None
+
+    async def _is_analysed(self, item: Any) -> bool:
+        """Return whether the queue item has an analysis at the current version."""
+        # where the audio will come from is known once the stream details are loaded;
+        # before that, any of the track's sources with an analysis will do, since Music
+        # Assistant picks the same source again unless that one has become unavailable
+        if (details := item.streamdetails) is not None:
+            candidates = [(details.item_id, details.provider)]
+        else:
+            mappings = getattr(getattr(item, "media_item", None), "provider_mappings", None) or ()
+            candidates = [
+                (m.item_id, m.provider_instance) for m in mappings if getattr(m, "available", True)
+            ]
+        for item_id, provider in candidates:
+            stored = await self._mass.streams.audio_analysis.get_audio_analysis_version(
+                item_id, provider, self._aa_domain
+            )
+            if stored == self._analysis_version:
+                return True
+        return False
 
     def _why_no_smart_fade(self, queue: Any) -> str | None:
         mode = self._mass.streams.get_crossfade_mode(queue)
